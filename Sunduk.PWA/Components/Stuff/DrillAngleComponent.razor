@@ -1,0 +1,89 @@
+@inject DrillAngleState State
+<MudGrid Spacing="1" Class="pa-2">
+        <MudItem xs="6">
+            <MudTextField @bind-Value="_DrillDiameter" T="string" Label="Диаметр" Variant="Variant.Filled" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" 
+                          @onfocus="() => CurrentImage = Images.DrillDiameter"
+                          @onfocusout="() => CurrentImage = Images.Drill"/>
+        </MudItem>
+        <MudItem xs="6">
+            <MudTextField @bind-Value="_DrillAngle" T="string" Label="Угол" Variant="Variant.Filled" Adornment="Adornment.End" AdornmentText="°" Immediate="true"
+                          @onfocus="() => CurrentImage = Images.DrillAngle"
+                          @onfocusout="() => CurrentImage = Images.Drill"/>
+        </MudItem>
+        <MudItem xs="12">
+            <MudField Label="Углы" Variant="Variant.Filled" Underline="false">
+                <MudGrid Spacing="2" Class="mt-1">
+                    <MudItem xs="4">
+                        <MudButton Variant="Variant.Filled" FullWidth="true" OnClick="@(() => _DrillAngle = "118")">118°</MudButton>
+                    </MudItem>
+                    <MudItem xs="4">
+                        <MudButton Variant="Variant.Filled" FullWidth="true" OnClick="@(() => _DrillAngle = "140")">140°</MudButton>
+                    </MudItem>
+                    <MudItem xs="4">
+                        <MudButton Variant="Variant.Filled" FullWidth="true" OnClick="@(() => _DrillAngle = "152")">152°</MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudField>
+        </MudItem>
+        @if (DrillDiameter > 0 && DrillAngle > 0 && DrillAngle < 180)
+        {
+            <MudItem xs="12">
+                <MudField Variant="Variant.Filled">
+                    <MudText>@ResultMessage</MudText>
+                </MudField>
+            </MudItem>
+        }
+        <MudItem xs="12" xl="12">
+            <MudCard Outlined="true" Style="margin: 0">
+                <MudCardContent>
+                    @if (CurrentImage == Images.Drill)
+                    {
+                        <center>
+                            <img src="/img/stuffimages/drill/drill_n.svg" asp-append-version="true" width="@_imgWidth" height="@_imgHeigth" />
+                        </center>
+                    }
+                    @if (CurrentImage == Images.DrillDiameter)
+                    {
+                        <center>
+                            <img src="/img/stuffimages/drill/drill_diam_n.svg" asp-append-version="true" width="@_imgWidth" height="@_imgHeigth" />
+                        </center>
+                    }
+                    @if (CurrentImage == Images.DrillAngle)
+                    {
+                        <center>
+                            <img src="/img/stuffimages/drill/drill_angle_n.svg" asp-append-version="true" width="@_imgWidth" height="@_imgHeigth" />
+                        </center>
+                    }
+                </MudCardContent>
+            </MudCard>
+            <div>
+                <img src="/img/stuffimages/drill/drill_n.svg" asp-append-version="true" width="0" height="0" />
+                <img src="/img/stuffimages/drill/drill_diam_n.svg" asp-append-version="true" width="0" height="0" />
+                <img src="/img/stuffimages/drill/drill_angle_n.svg" asp-append-version="true" width="0" height="0" />
+            </div>
+        </MudItem>
+    </MudGrid>
+
+@code 
+{
+    readonly int _imgHeigth = 100;
+    readonly int _imgWidth = 250;
+
+    public enum Images
+    {
+        Drill,
+        DrillDiameter,
+        DrillAngle
+    };
+    public enum ImageType { Diameter, ToolRaduis, ChamferAngle, ChamferSize };
+    public Images CurrentImage { get => State.CurrentImage; set => State.CurrentImage = value; }
+
+    public string _DrillDiameter { get => State.DrillDiameter; set => State.DrillDiameter = value; }
+    public double DrillDiameter => Util.GetDouble(_DrillDiameter);
+
+    public string _DrillAngle { get => State.DrillAngle; set => State.DrillAngle = value; }
+    public double DrillAngle => Util.GetDouble(_DrillAngle);
+
+    public string ResultMessage => $"Длина конуса {((DrillDiameter / 2) * Math.Tan((90 - DrillAngle / 2).Radians())).ToPrettyString()} мм";
+
+}

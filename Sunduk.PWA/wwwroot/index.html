@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+
+<style>
+    .logo {
+        width: 75px;
+        -webkit-animation-name: rotation;
+        -webkit-animation-duration: 2s;
+        -webkit-animation-iteration-count: infinite;
+        -webkit-animation-timing-function: linear;
+        -moz-animation-name: rotation;
+        -moz-animation-duration: 2s;
+        -moz-animation-iteration-count: infinite;
+        -moz-animation-timing-function: linear;
+        -o-animation-name: rotation;
+        -o-animation-duration: 2s;
+        -o-animation-iteration-count: infinite;
+        -o-animation-timing-function: linear;
+        animation-name: rotation;
+        animation-duration: 2s;
+        animation-iteration-count: infinite;
+        animation-timing-function: linear;
+    }
+
+    @-webkit-keyframes rotation {
+        0% {
+            -webkit-transform: rotate(0deg);
+            -moz-transform: rotate(0deg);
+            -o-transform: rotate(0deg);
+            transform: rotate(0deg);
+        }
+
+        100% {
+            -webkit-transform: rotate(360deg);
+            -moz-transform: rotate(360deg);
+            -o-transform: rotate(360deg);
+            transform: rotate(360deg);
+        }
+    }
+
+    @-moz-keyframes rotation {
+        0% {
+            -webkit-transform: rotate(0deg);
+            -moz-transform: rotate(0deg);
+            -o-transform: rotate(0deg);
+            transform: rotate(0deg);
+        }
+
+        100% {
+            -webkit-transform: rotate(360deg);
+            -moz-transform: rotate(360deg);
+            -o-transform: rotate(360deg);
+            transform: rotate(360deg);
+        }
+    }
+
+    @-o-keyframes rotation {
+        0% {
+            -webkit-transform: rotate(0deg);
+            -moz-transform: rotate(0deg);
+            -o-transform: rotate(0deg);
+            transform: rotate(0deg);
+        }
+
+        100% {
+            -webkit-transform: rotate(360deg);
+            -moz-transform: rotate(360deg);
+            -o-transform: rotate(360deg);
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes rotation {
+        0% {
+            -webkit-transform: rotate(0deg);
+            -moz-transform: rotate(0deg);
+            -o-transform: rotate(0deg);
+            transform: rotate(0deg);
+        }
+
+        100% {
+            -webkit-transform: rotate(360deg);
+            -moz-transform: rotate(720deg);
+            -o-transform: rotate(360deg);
+            transform: rotate(360deg);
+        }
+    }
+</style>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="yandex-verification" content="6b4ff79ab0dcccd4" />
+    <meta name="keywords" content="ncpilot, сундук, чпу, калькулятор, всякая хрень, сундук калькулятор, сундук чпу, ncpilot cnc, ncpilot чпу, ncpilot калькулятор, чпу расчеты" />
+    <meta name="description" content="Всякая хрень для ЧПУ. Пересчеты координат, режимов резания, углов. Расчеты элементов контура с учетом инструмента. Шаблоны управляющих программ." />
+
+    <title>NCPilot - Всякая хрень для ЧПУ</title>
+    <base href="/" />
+
+    <link href="/css/all.min.css" rel="stylesheet" />
+    <link href="/css/fonts.css" rel="stylesheet" />
+    <!-- Blazor.Common | Required CSS -->
+    <link href="_content/Blazor.Common/blazorCommon.css" rel="stylesheet" />
+    <!-- Blazor.Text.Editor | Required CSS -->
+    <link href="_content/Blazor.Text.Editor/blazorTextEditor.css" rel="stylesheet" />
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link href="css/mudblazor-override.css" rel="stylesheet" />
+    <link href="css/site.css" rel="stylesheet" />
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link href="_content/CodeBeam.MudBlazor.Extensions/MudExtensions.min.css" rel="stylesheet" />
+</head>
+
+<body>
+    <app>
+        <div id="app">
+
+            <p style="position: absolute; top: 30vh; width: 100%; text-align: center">
+                <img src="/icon-512.png" class="logo" />
+            </p>
+        </div>
+    </app>
+
+    <div id="blazor-error-ui" style="color: black">
+        Произошла ошибка.
+        <a href="" class="reload" style="color: black">Перезагрузить приложение.</a>
+        <a class="dismiss">🗙</a>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script src="js/utils.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <!-- Blazor.Common | Required CSS -->
+    <script src="_content/Blazor.Common/blazorCommon.js"></script>
+    <!-- Blazor.Text.Editor | Required CSS -->
+    <script src="_content/Blazor.Text.Editor/blazorTextEditor.js"></script>
+    <script src="_content/CodeBeam.MudBlazor.Extensions/MudExtensions.min.js"></script>
+    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+</body>
+
+</html>

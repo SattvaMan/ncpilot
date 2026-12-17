@@ -1,0 +1,17 @@
+<MudDialog>
+    <DialogContent>
+        <MudAlert Severity="Severity.Info">
+            В автономной версии отправка обратной связи не настроена.
+        </MudAlert>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Закрыть</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private void Close() => MudDialog.Cancel();
+}

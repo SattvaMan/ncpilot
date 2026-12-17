@@ -1,0 +1,643 @@
+﻿@page "/ncpilot-cam"
+@using NCPilot.PWA.Infrastructure.Sequences.Turning.Base
+@inject IDialogService DialogService
+@inject NCPilotCamState State
+@inject MachineRegistry MachineRegistry
+    <MudAlert Class="rounded-0" Severity="Severity.Warning" Icon="fas fa-crutch">Раздел в разработке</MudAlert>
+    <MudGrid Spacing="1" Class="pa-2">
+        <MudItem xs="12" Class="@(Mode is not Mode.General ? "mb-n3" : "mb-0")">
+            <MudPaper Outlined="true" Class="pa-4 rounded-0">
+                <MudButtonGroup Variant="Variant.Outlined" OverrideStyles="false">
+                    <MudIconButton Icon="@Icons.Material.TwoTone.SaveAs" Variant="Variant.Outlined"
+                                   OnClick="DownloadProgram">"Скачать программу"</MudIconButton>
+                    <MudHidden Breakpoint="Breakpoint.SmAndDown">
+                        <MudButton EndIcon="@Icons.Material.TwoTone.Settings" OnClick="OpenSetupMode" Variant="Variant.Outlined"
+                                    Color="(Mode == Mode.Setup ? Color.Primary : Color.Default)" Class="ml-1">Наладка</MudButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="true">
+                        <MudIconButton Icon="@Icons.Material.TwoTone.Settings" OnClick="OpenSetupMode" Variant="Variant.Outlined"
+                                       Color="(Mode == Mode.Setup ? Color.Primary : Color.Default)" Class="ml-1">"Наладка"</MudIconButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.SmAndDown">
+                        <MudButton EndIcon="@Icons.Material.TwoTone.TableView" OnClick="OpenToolDialog" Variant="Variant.Outlined"
+                                    Color="(Mode == Mode.ToolTable ? Color.Primary : Color.Default)" Class="ml-1">Инструмент</MudButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="true">
+                        <MudIconButton Icon="@Icons.Material.TwoTone.TableView" OnClick="OpenToolDialog" Variant="Variant.Outlined"
+                                       Color="(Mode == Mode.ToolTable ? Color.Primary : Color.Default)" Class="ml-1">"Инструмент"</MudIconButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.Xs">
+                        <MudButton OnClick="OpenSequenceDialog" EndIcon="@Icons.Material.Outlined.PlaylistAdd" Disabled="@(!ValidWorkpiece)" Variant="Variant.Outlined"
+                                    Color="(Mode == Mode.AddSequence ? Color.Primary : Color.Default)" Class="ml-1">Добавить переход</MudButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.Xs" Invert="true">
+                        <MudIconButton OnClick="OpenSequenceDialog" Icon="@Icons.Material.Outlined.PlaylistAdd" Disabled="@(!ValidWorkpiece)" Variant="Variant.Outlined"
+                                        Color="(Mode == Mode.AddSequence ? Color.Primary : Color.Default)" Class="ml-1">Добавить переход</MudIconButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.SmAndDown">
+                        <MudButton EndIcon="@Icons.Material.Outlined.PrecisionManufacturing" OnClick="OpenMachinesMode" Variant="Variant.Outlined"
+                                    Color="(Mode == Mode.Machines ? Color.Primary : Color.Default)" Class="ml-1">Станки</MudButton>
+                    </MudHidden>
+                    <MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="true">
+                        <MudIconButton Icon="@Icons.Material.Outlined.PrecisionManufacturing" OnClick="OpenMachinesMode" Variant="Variant.Outlined"
+                                       Color="(Mode == Mode.Machines ? Color.Primary : Color.Default)" Class="ml-1">"Станки"</MudIconButton>
+                    </MudHidden>
+                </MudButtonGroup>
+            </MudPaper>
+        </MudItem>
+        @switch (Mode)
+        {
+            case Mode.General:
+                <MudItem xs="12">
+                    <StockProfileComponent Program="Program" ExternalDiameter="WorkpieceExternalDiameter"
+                                            InternalDiameter="WorkpieceInternalDiameter" WorkpieceLength="WorkpieceLength"
+                                            FacingAllowance="WorkpieceFacingAllowance" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudField Label="Список переходов" Variant="Variant.Filled" Margin="Margin.Dense">
+                        @* onfocusout=DropSelection, но он дропает даже при нажатии кнопок, поэтому убрал пока *@
+                        <MudList T="int" @bind-SelectedValue="SelectedSequenceIndex" Dense="true" Gutters="false">
+                            @if (Program != null)
+                            {
+                                foreach (var seq in Program)
+                                {
+                                    if (Program.IndexOf(seq) == 0)
+                                    {
+                                        <MudListItem Text="@($"1. {seq.Name}")" Value="1">
+                                            <MudText Class="ma-0" Typo=Typo.body2>@($"1. {seq.Name}")</MudText>
+                                        </MudListItem>
+                                    }
+                                    if (Program.IndexOf(seq) > 1)
+                                    {
+                                        <MudListItem Value="Program.IndexOf(seq)" >
+                                            <MudGrid Class="align-start d-flex my-0 mr-1 pa-0" Spacing="0">
+                                                @if (seq.MachineType != MachineType.Any && seq.MachineType != MachineType)
+                                                {
+                                                    <MudTooltip Placement="Placement.Right" Text="Этот переход будет игнорирован, т.к. его тип не совпадает с типом станка.">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small"
+                                                                 Style="margin-top: 10px; margin-bottom: 0px; margin-left: 16px" />
+                                                    </MudTooltip>
+
+                                                }
+                                                <MudText Class="ma-0" Typo=Typo.body2>@($"{Program.IndexOf(seq)}. {seq.Name}")</MudText>
+                                                <MudSpacer />
+                                                @if (SelectedSequenceIndex == Program.IndexOf(seq))
+                                                {
+                                                    <MudButtonGroup Variant="Variant.Outlined" OverrideStyles="false" Class="my-n2 mr-2">
+                                                        @if (Program.IndexOf(seq) != Program.Count - 1)
+                                                        {
+                                                            <MudIconButton Icon="@Icons.Material.TwoTone.KeyboardArrowDown" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                                                           OnClick="(() => MoveDownSequence(seq))" />
+                                                        }
+                                                        @if (Program.IndexOf(seq) != 2)
+                                                        {
+                                                            <MudIconButton Icon="@Icons.Material.TwoTone.KeyboardArrowUp" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                                                           OnClick="(() => MoveUpSequence(seq))" />
+                                                        }
+                                                        @if (seq.MachineType == MachineType)
+                                                        {
+
+                                                            <MudIconButton Icon="@Icons.Material.TwoTone.Edit" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                                                           OnClick="(() => OpenEditSequenceDialog(seq))" />
+                                                        }
+                                                        <MudIconButton Icon="@Icons.Material.TwoTone.Delete" Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
+                                                                       OnClick="(() => Program.Remove(seq))" />
+                                                    </MudButtonGroup>
+                                                }
+                                            </MudGrid>
+                                        </MudListItem>
+                                    }
+                                }
+                            }
+                        </MudList>
+                    </MudField>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudField Label="Программа" Variant="Variant.Filled" Margin="Margin.Dense">
+                        <MudTextField T="string" Underline="false"
+                                      Style="font-family: 'JetBrains Mono', monospace; font-size: medium;"
+                                      Variant="Variant.Text" @bind-Text="@ProgramText"
+                                      ReadOnly="true" Immediate="true" Lines="@(ProgramText.Count(x => x == '\n') + 2)" />
+                    </MudField>
+                    @*<MudField Label="Программа" Variant="Variant.Filled" Margin="Margin.Dense">
+                            @foreach (var programLine in programList)
+                            {
+                                <MudText Style="font-family: 'JetBrains Mono', monospace; font-size: medium;">
+                                    <MudHighlighter Text="@programLine"
+                                        Class="mud-primary-text"
+                                        Style="background-color:transparent;"
+                                        HighlightedText="@HighLight"
+                                        UntilNextBoundary="false"
+                                        CaseSensitive="true" />
+                                </MudText>
+                            }
+                    </MudField>*@
+                </MudItem>
+                break;
+            case Mode.Setup:
+                <MudItem xs=12 Class="mt-0">
+                    <MudPaper Class="pa-4 rounded-0" Elevation="0" Outlined="false">
+                        <MudGrid Spacing="1">
+                        <MudItem xs="12" sm="6" md="@(Machine.CoordinateSystems.Count > 1 ? 4 : 6)" Class="d-flex align-center" style="gap: 4px;">
+                            <MudSelect Value="Machine" Label="Станок" T="Machine" Variant="Variant.Filled" Dense="true" ValueChanged="OnMachineChanged">
+                                @foreach (var machine in MachineRegistry.Machines)
+                                {
+                                    <MudSelectItem Value="@machine">@machine.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        @if (Machine.CoordinateSystems.Count > 1)
+                        {
+                            <MudHidden Breakpoint="Breakpoint.MdAndDown">
+                                <MudItem xs="4" sm="3" md="2">
+                                    <MudSelect @bind-Value="CoordinateSystem" Label="Система координат" T="CoordinateSystem" Variant="Variant.Filled" Dense="true">
+                                        @foreach (var cs in Machine.CoordinateSystems)
+                                        {
+                                            <MudSelectItem Value="@cs"/>
+                                        }
+                                    </MudSelect>
+                                </MudItem>
+                            </MudHidden>
+
+                            <MudHidden Breakpoint="Breakpoint.MdAndDown" Invert="true">
+                                <MudItem xs="4" sm="3" md="2">
+                                    <MudSelect @bind-Value="CoordinateSystem" Label="СК" T="CoordinateSystem" Variant="Variant.Filled" Dense="true">
+                                        @foreach (var cs in Machine.CoordinateSystems)
+                                        {
+                                            <MudSelectItem Value="@cs"/>
+                                        }
+                                    </MudSelect>
+                                </MudItem>
+                            </MudHidden>
+                        }
+                        <MudItem xs="12" sm="6" md="6">
+                            <MudSelect @bind-Value="WorkpieceMaterial" Label="Материал детали" T="Material" Variant="Variant.Filled" Dense="true">
+                                <MudSelectItem Value="@Material.Steel">Черная сталь</MudSelectItem>
+                                <MudSelectItem Value="@Material.Stainless">Нержавеющая сталь</MudSelectItem>
+                                <MudSelectItem Value="@Material.Brass">Бронза</MudSelectItem>
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="6">
+                            <MudTextField @bind-Value="DetailName" Label="Наименование" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="6">
+                            <MudTextField @bind-Value="DetailNumber" Label="Обозначение" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                        </MudItem>
+                        @if (MachineType == MachineType.Turning)
+                        {
+                            <MudItem xs="6" sm="4">
+                                <MudTextField @bind-Value="_WorkpieceExternalDiameter" Label="Наружный диаметр" Adornment="Adornment.End" AdornmentText="мм" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="6" sm="4">
+                                <MudTextField @bind-Value="_WorkpieceInternalDiameter" Label="Внутренний диаметр" Adornment="Adornment.End" AdornmentText="мм" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="6" sm="4">
+                                <MudTextField @bind-Value="_WorkpieceLength" Label="Длина заготовки" Adornment="Adornment.End" AdornmentText="мм" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="6" sm="4">
+                                <MudTextField @bind-Value="_WorkpieceFacingAllowance" Label="Припуск по торцу" Adornment="Adornment.End" AdornmentText="мм" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="12" sm="4">
+                                <MudTextField @bind-Value="SpindleLimit" Label="Ограничение оборотов" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                            </MudItem>
+                        }
+                        else
+                        {
+                            <MudItem xs="6" sm="3">
+                                <MudTextField @bind-Value="_SafePlane" Label="Плоскость безопасности" Adornment="Adornment.End" AdornmentText="мм" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                            </MudItem>
+                        }
+                        <MudItem xs="6" sm="4" md="4">
+                            <MudNumericField @bind-Value="OperationNumber" Label="Номер установа" Variant="Variant.Filled" Immediate="true" Format="D1" Min="0" Max="10" Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="6" sm="4" md="4">
+                            <MudTextField @bind-Value="DrawingVersion" Label="Версия чертежа" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="4" md="4">
+                            <MudTextField @bind-Value="Author" Label="Автор" Variant="Variant.Filled" Immediate="true" Margin="Margin.Dense" />
+                        </MudItem>
+                    </MudGrid>
+                    </MudPaper>
+                    
+                </MudItem>
+                break;
+            case Mode.ToolTable:
+                <MudItem xs=12>
+                    <ToolTableComponent Tools="Tools"
+                                        MachineType="MachineType" />
+                </MudItem>
+                break;
+            case Mode.Machines:
+                <MudItem xs=12>
+                    <MachinesEditorComponent />
+                </MudItem>
+                break;
+            case Mode.AddSequence:
+            case Mode.EditSequence:
+                <MudItem xs=12>
+                    <MudPaper Class="pa-4 rounded-0" Elevation="0" Outlined="false">
+                        <SequenceEditorComponent Tools="Tools"
+                                                 Machine="Machine"
+                                                 CoordinateSystem="CoordinateSystem"
+                                                 MachineType="MachineType"
+                                                 Program="Program"
+                                                 Sequence="@(Mode == Mode.EditSequence ? CurrentSelectedSequence : null)"
+                                                 @bind-Mode="Mode"
+                                                 WorkpieceMaterial="WorkpieceMaterial"
+                                                 WorkpieceExternalDiameter="WorkpieceExternalDiameter"
+                                                 WorkpieceInternalDiameter="WorkpieceInternalDiameter"
+                                                 WorkpieceCurrentInternalDiameter="WorkpieceCurrentInternalDiameter"
+                                                 WorkpieceLength="WorkpieceLength"
+                                                 CyclesCount="CyclesCount"
+                                                 SafePlane="SafePlane"
+                                                 />
+                    </MudPaper>
+                </MudItem>
+                break;
+        }
+    </MudGrid>
+
+@code
+{
+    [Inject] public IBlazorDownloadFileService BlazorDownloadFileService { get; set; }
+
+
+    public Mode Mode { get => State.Mode; set => State.Mode = value; }
+
+    public string HighLight => CurrentSelectedSequence is null ? string.Empty : Program[(int)SelectedSequenceIndex].Operation.Split('\n')[0];
+
+    public int SelectedSequenceIndex { get => State.SelectedSequenceIndex; set => State.SelectedSequenceIndex = value; }
+    public Sequence CurrentSelectedSequence { get => State.CurrentSelectedSequence; set => State.CurrentSelectedSequence = value; }
+
+    public int CyclesCount => Program
+        .Count(x => x is RoughFacingSequence or FacingSequence or RoughFacingCycleSequence or RoughTurningSequence) + 1;
+
+    public CoordinateSystem CoordinateSystem { get => State.CoordinateSystem; set => State.CoordinateSystem = value; }
+
+    public string _SafePlane { get => State.SafePlane; set => State.SafePlane = value; }
+    public double SafePlane => _SafePlane.GetDouble();
+
+    public List<Tool> Tools => Machine.Tools;
+
+
+    public Material WorkpieceMaterial { get => State.WorkpieceMaterial; set => State.WorkpieceMaterial = value; }
+
+    public Machine Machine { get => State.Machine; set => State.Machine = value; }
+
+    public MachineType MachineType => Machine.MachineType;
+
+    public string _WorkpieceExternalDiameter { get => State.WorkpieceExternalDiameter; set => State.WorkpieceExternalDiameter = value; }
+    public double WorkpieceExternalDiameter => _WorkpieceExternalDiameter.GetDouble();
+
+    public string _WorkpieceInternalDiameter { get => State.WorkpieceInternalDiameter; set => State.WorkpieceInternalDiameter = value; }
+    public double WorkpieceInternalDiameter => _WorkpieceInternalDiameter.GetDouble();
+
+    public double WorkpieceCurrentExternalDiameter { get; set; }
+    public double WorkpieceCurrentInternalDiameter => StockProfile.Build(Program, Program.Count, WorkpieceExternalDiameter, WorkpieceInternalDiameter).InternalDiameterAt(0);
+
+    public string DetailNumber { get => State.DetailNumber; set => State.DetailNumber = value; }
+
+    public string NcDetailNumber => $"{(!string.IsNullOrEmpty(DetailNumber) ? DetailNumber.Translate() : "AR000-00-000")}{(OperationNumber > 0 ? $".{ OperationNumber.ToString("D1").Replace(",", ".")}S" : string.Empty)}";
+
+    public string DetailName { get => State.DetailName; set => State.DetailName = value; }
+    public string NcDetailName => !string.IsNullOrEmpty(DetailName) ? $"{DetailName.Translate()}" : "DETAIL";
+
+    public string Author { get => State.Author; set => State.Author = value; }
+    public string NcAuthor => string.IsNullOrEmpty(Author) ? string.Empty : Author.Translate();
+
+    public int OperationNumber { get => State.OperationNumber; set => State.OperationNumber = value; }
+
+    public string DrawingVersion { get => State.DrawingVersion; set => State.DrawingVersion = value; }
+    public string NcDrawingVersion => !string.IsNullOrEmpty(DrawingVersion) ? DrawingVersion.Translate() : "0.0";
+
+    public int? SpindleLimit { get => State.SpindleLimit; set => State.SpindleLimit = value; }
+
+    public string _WorkpieceLength { get => State.WorkpieceLength; set => State.WorkpieceLength = value; }
+    public double WorkpieceLength => _WorkpieceLength.GetDouble();
+
+    public string _WorkpieceFacingAllowance { get => State.WorkpieceFacingAllowance; set => State.WorkpieceFacingAllowance = value; }
+    public double WorkpieceFacingAllowance => _WorkpieceFacingAllowance.GetDouble();
+
+
+    //public Sequence Header => new Sequence { Name = "Шапка", Operation = Operation.Header(Machine, NcDetailNumber, NcDetailName, DrawingVersion) };
+    //public string Header => Operation.Header(Machine, NcDetailNumber, NcDetailName, DrawingVersion);
+    //public Sequence SafetyString => new Sequence { Name = "Строка безопасности", Operation = Operation.SafetyString(Machine, 3000) };
+    //public string SafetyString => Operation.SafetyString(Machine, 3000);
+
+    public bool ValidWorkpiece => WorkpieceExternalDiameter > 0 && WorkpieceInternalDiameter < WorkpieceExternalDiameter && WorkpieceLength > 0;
+
+    public List<Sequence> Program { get => State.Program; set => State.Program = value; }
+
+    public string ProgramEnd { get
+        {
+            return MachineType switch
+            {
+                MachineType.Turning => "\nM30\n%",
+                MachineType.Milling => "\nM30\n%",
+                _ => string.Empty
+            };
+        } }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Состояние живёт в NCPilotCamState (singleton), поэтому при возврате на страницу
+        // (после ухода на другую и обратно) программа и настройки не должны сбрасываться.
+        if (State.Initialized) return;
+        State.Initialized = true;
+
+        Machine = await MachineRegistry.LoadAsync();
+        CoordinateSystem = Machine.CoordinateSystems.FirstOrDefault();
+
+        Program = new List<Sequence>
+        {
+            new HeaderSequence(Machine, DetailNumber, DetailName, Author, DrawingVersion, string.Empty, "Шапка"),
+            new SafetyStringSequence(Machine, 3000, CoordinateSystem, "Строка безопасности")
+        };
+    }
+
+    private void OpenToolDialog()
+    {
+        Mode = Mode != Mode.ToolTable ? Mode.ToolTable : Mode.General;
+    }
+
+    private void OpenSetupMode()
+    {
+        Mode = Mode != Mode.Setup ? Mode.Setup : Mode.General;
+    }
+
+    private void OpenMachinesMode()
+    {
+        Mode = Mode != Mode.Machines ? Mode.Machines : Mode.General;
+    }
+
+    private void OnMachineChanged(Machine machine)
+    {
+        CoordinateSystem = machine.CoordinateSystems.FirstOrDefault();
+        Machine = machine;
+        _ = MachineRegistry.SetCurrentAsync(machine);
+    }
+
+    private void OpenEditSequenceDialog(Sequence sequence)
+    {
+        CurrentSelectedSequence = sequence;
+        Mode = Mode != Mode.EditSequence ? Mode.EditSequence : Mode.General;
+    }
+
+    private void OpenSequenceDialog()
+    {
+        Mode = Mode != Mode.AddSequence ? Mode.AddSequence : Mode.General;
+    }
+
+    private async Task<bool> OpenConfirmDialog(string message, string okMessage)
+    {
+        message ??= string.Empty;
+        var parameters = new DialogParameters
+        {
+            { nameof(message), message },
+            { nameof(okMessage), okMessage }
+        };
+        var options = new DialogOptions() { FullScreen = false, CloseButton = false };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Подтверждение", parameters, options);
+        var result = await dialog.Result;
+        return !result.Canceled;
+    }
+
+    private void RemoveSequence(Sequence seq)
+    {
+        Program.Remove(seq);
+    }
+
+    private void MoveUpSequence(Sequence seq)
+    {
+        int index = Program.IndexOf(seq) - 1;
+        Program.Swap(Program.IndexOf(seq), Program.IndexOf(seq) - 1);
+        SelectedSequenceIndex = index;
+    }
+
+    private void MoveDownSequence(Sequence seq)
+    {
+        int index = Program.IndexOf(seq) + 1;
+        Program.Swap(Program.IndexOf(seq), Program.IndexOf(seq) + 1);
+        SelectedSequenceIndex = index;
+    }
+
+    private void DropSelection()
+    {
+        CurrentSelectedSequence = null;
+        SelectedSequenceIndex = -1;
+    }
+
+    private async Task DownloadProgram()
+    {
+        bool resultDialog = await OpenConfirmDialog($"Скачать файл \"{NcDetailNumber}.nc\" ?", "Скачать");
+        if (resultDialog) await BlazorDownloadFileService.DownloadFileFromText(NcDetailNumber + ".nc", ProgramText, System.Text.Encoding.UTF8, "text/plain");
+    }
+
+    public string ProgramText
+    {
+        get
+        {
+            if (Program is null) return string.Empty;
+
+            List<string> result = new();
+
+            for (int i = 0; i < Program.Count; i++)
+            {
+                var stockProfile = StockProfile.Build(Program, i, WorkpieceExternalDiameter, WorkpieceInternalDiameter);
+                switch (Program[i])
+                {
+                    case HeaderSequence:
+                        var newHeaderSequence = Program[i] as HeaderSequence;
+                        newHeaderSequence.Machine = Machine;
+                        newHeaderSequence.DetailNumber = NcDetailNumber;
+                        newHeaderSequence.DetailName = NcDetailName;
+                        newHeaderSequence.Author = NcAuthor;
+                        newHeaderSequence.DrawVersion = NcDrawingVersion;
+                        newHeaderSequence.ToolTable = Util.GetToolTable(Machine, Program);
+                        newHeaderSequence.FullTime = TimeSpan.FromSeconds(Program.FullOperationTime().FullTime);
+                        Program[i] = newHeaderSequence;
+                        break;
+                    case SafetyStringSequence:
+                        var newSafetyStringSequence = Program[i] as SafetyStringSequence;
+                        newSafetyStringSequence.Machine = Machine;
+                        newSafetyStringSequence.SpeedLimit = SpindleLimit;
+                        newSafetyStringSequence.CoordinateSystem = CoordinateSystem;
+                        Program[i] = newSafetyStringSequence;
+                        break;
+                    case LimiterSequence:
+                        var newLimiterSequence = Program[i] as LimiterSequence;
+                        newLimiterSequence.Machine = Machine;
+                        Program[i] = newLimiterSequence;
+                        break;
+                    case FacingSequence:
+                        var newFacingSequence = Program[i] as FacingSequence;
+                        newFacingSequence.Machine = Machine;
+                        newFacingSequence.Material = WorkpieceMaterial;
+                        newFacingSequence.ExternalDiameter = WorkpieceExternalDiameter;
+                        newFacingSequence.InternalDiameter = stockProfile.InternalDiameterAt(newFacingSequence.ProfStockAllow);
+                        Program[i] = newFacingSequence;
+                        break;
+                    case RoughFacingSequence:
+                        var newRoughFacingSequence = Program[i] as RoughFacingSequence;
+                        newRoughFacingSequence.Machine = Machine;
+                        newRoughFacingSequence.Material = WorkpieceMaterial;
+                        newRoughFacingSequence.ExternalDiameter = WorkpieceExternalDiameter;
+                        newRoughFacingSequence.InternalDiameter = stockProfile.InternalDiameterAt(newRoughFacingSequence.ProfStockAllow);
+                        Program[i] = newRoughFacingSequence;
+                        break;
+                    case RoughFacingCycleSequence:
+                        var newRoughFacingCycleSequence = Program[i] as RoughFacingCycleSequence;
+                        newRoughFacingCycleSequence.Machine = Machine;
+                        newRoughFacingCycleSequence.Material = WorkpieceMaterial;
+                        newRoughFacingCycleSequence.ExternalDiameter = WorkpieceExternalDiameter;
+                        newRoughFacingCycleSequence.InternalDiameter = stockProfile.InternalDiameterAt(newRoughFacingCycleSequence.ProfStockAllow);
+                        Program[i] = newRoughFacingCycleSequence;
+                        break;
+                    case FinishFacingSequence:
+                        var newFinishFacingSequence = Program[i] as FinishFacingSequence;
+                        newFinishFacingSequence.Machine = Machine;
+                        newFinishFacingSequence.Material = WorkpieceMaterial;
+                        newFinishFacingSequence.ExternalDiameter = WorkpieceExternalDiameter;
+                        newFinishFacingSequence.InternalDiameter = stockProfile.InternalDiameterAt(newFinishFacingSequence.ProfStockAllow);
+                        Program[i] = newFinishFacingSequence;
+                        break;
+                    case FinishFacingCycleSequence:
+                        break;
+                    case TurningHighSpeedDrillingSequence:
+                        var newTurningHighSpeedDrillingSequence = Program[i] as TurningHighSpeedDrillingSequence;
+                        newTurningHighSpeedDrillingSequence.Machine = Machine;
+                        newTurningHighSpeedDrillingSequence.Material = WorkpieceMaterial;
+                        break;
+                    case MillingHighSpeedDrillingSequence:
+                        var newMillingHighSpeedDrillingSequence = Program[i] as MillingHighSpeedDrillingSequence;
+                        newMillingHighSpeedDrillingSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newMillingHighSpeedDrillingSequence.CoordinateSystem = CoordinateSystem;
+                        newMillingHighSpeedDrillingSequence.Material = WorkpieceMaterial;
+                        newMillingHighSpeedDrillingSequence.SafePlane = SafePlane;
+                        break;
+                    case TurningPeckDrillingSequence:
+                        var newTurningPeckDrillingSequence = Program[i] as TurningPeckDrillingSequence;
+                        newTurningPeckDrillingSequence.Machine = Machine;
+                        newTurningPeckDrillingSequence.Material = WorkpieceMaterial;
+                        break;
+                    case MillingPeckDrillingSequence:
+                        var newMillingPeckDrillingSequence = Program[i] as MillingPeckDrillingSequence;
+                        newMillingPeckDrillingSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newMillingPeckDrillingSequence.CoordinateSystem = CoordinateSystem;
+                        newMillingPeckDrillingSequence.Material = WorkpieceMaterial;
+                        newMillingPeckDrillingSequence.SafePlane = SafePlane;
+                        break;
+                    case TurningPeckDeepDrillingSequence:
+                        var newTurningPeckDeepDrillingSequence = Program[i] as TurningPeckDeepDrillingSequence;
+                        newTurningPeckDeepDrillingSequence.Machine = Machine;
+                        newTurningPeckDeepDrillingSequence.Material = WorkpieceMaterial;
+                        break;
+                    case MillingPeckDeepDrillingSequence:
+                        var newMillingPeckDeepDrillingSequence = Program[i] as MillingPeckDeepDrillingSequence;
+                        newMillingPeckDeepDrillingSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newMillingPeckDeepDrillingSequence.CoordinateSystem = CoordinateSystem;
+                        newMillingPeckDeepDrillingSequence.Material = WorkpieceMaterial;
+                        newMillingPeckDeepDrillingSequence.SafePlane = SafePlane;
+                        break;
+                    case TurningTappingSequence:
+                        var newTurningTappingSequence = Program[i] as TurningTappingSequence;
+                        newTurningTappingSequence.Machine = Machine;
+                        break;
+                    case MillingTappingSequence:
+                        var newMillingTappingSequence = Program[i] as MillingTappingSequence;
+                        newMillingTappingSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newMillingTappingSequence.CoordinateSystem = CoordinateSystem;
+                        newMillingTappingSequence.SafePlane = SafePlane;
+                        break;
+                    case ThreadMillingNormalSequence:
+                        var newThreadMillingNormalSequence = Program[i] as ThreadMillingNormalSequence;
+                        newThreadMillingNormalSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newThreadMillingNormalSequence.CoordinateSystem = CoordinateSystem;
+                        break;
+                    case ThreadMillingCustomSequence:
+                        var newThreadMillingCustomSequence = Program[i] as ThreadMillingCustomSequence;
+                        newThreadMillingCustomSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newThreadMillingCustomSequence.CoordinateSystem = CoordinateSystem;
+                        break;
+                    case ThreadCuttingSequence:
+                        var newThreadCuttingSequence = Program[i] as ThreadCuttingSequence;
+                        newThreadCuttingSequence.Machine = Machine;
+                        break;
+                    case TurningCustomSequence:
+                        var newTurningCustomSequence = Program[i] as TurningCustomSequence;
+                        newTurningCustomSequence.Machine = Machine;
+                        break;
+                    case MillingCustomSequence:
+                        var newMillingCustomSequence = Program[i] as MillingCustomSequence;
+                        newMillingCustomSequence.Machine = Machine;
+                        if (Machine.CoordinateSystems.Count <= 1) newMillingCustomSequence.CoordinateSystem = CoordinateSystem;
+                        newMillingCustomSequence.SafePlane = SafePlane;
+                        break;
+                    case TurningGroovingSequence:
+                        var newTurningGroovingSequence = Program[i] as TurningGroovingSequence;
+                        newTurningGroovingSequence.Machine = Machine;
+                        break;
+                    case TurningCutOffSequence:
+                        var newTurningCutOffSequence = Program[i] as TurningCutOffSequence;
+                        newTurningCutOffSequence.Machine = Machine;
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            for (int i = 0; i < Program.Count; i++)
+            {
+                var sequence = Program[i];
+                if (Program.IndexOf(sequence) == Program.Count - 1)
+                {
+                    result.Add(sequence.Operation.Replace("/G91 G30 Z0\n/G90 G53 X-800 Y0\nM1", "G91 G30 Z0\nG90 G53 X-800 Y0"));
+                }
+                else if (Program.Count > Program.IndexOf(sequence) + 1 && Program.IndexOf(sequence) > 1)
+                {
+                    if (!sequence.Operation.Contains("\n"))
+                    {
+                        result.Add(sequence.Operation);
+                        continue;
+                    }
+                    string first = sequence.Operation.Split('\n', 2)[0], other = sequence.Operation.Split('\n', 2)[1];
+                    var nextSequence = Program[i + 1];
+                    switch (nextSequence)
+                    {
+                        case MillingCustomSequence millingCustomSequence:
+                            result.Add($"{first}\nT{millingCustomSequence.Tool.Position}\n{other}");
+                            break;
+                        case MillingHighSpeedDrillingSequence millingHighSpeedDrillingSequence:
+                            result.Add($"{first}\nT{millingHighSpeedDrillingSequence.Tool.Position}\n{other}");
+                            break;
+                        case MillingPeckDeepDrillingSequence millingPeckDeepDrillingSequence:
+                            result.Add($"{first}\nT{millingPeckDeepDrillingSequence.Tool.Position}\n{other}");
+                            break;
+                        case MillingPeckDrillingSequence millingPeckDrillingSequence:
+                            result.Add($"{first}\nT{millingPeckDrillingSequence.Tool.Position}\n{other}");
+                            break;
+                        case MillingTappingSequence millingTappingSequence:
+                            result.Add($"{first}\nT{millingTappingSequence.Tool.Position}\n{other}");
+                            break;
+                        default:
+                            result.Add(sequence.Operation);
+                            break;
+                    }
+                }
+                else
+                {
+                    result.Add(sequence.Operation);
+                }
+            }
+            return string.Join("\n", result.Where(x => !string.IsNullOrEmpty(x))).Trim() + ProgramEnd;
+        }
+        set { }
+    }
+    IEnumerable<string> programList => ProgramText.Split('\n').ToList();
+
+    // Инструмент
+
+
+    // создание переходов
+
+}

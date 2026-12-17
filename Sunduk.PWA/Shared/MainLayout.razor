@@ -1,0 +1,136 @@
+﻿@inject IDialogService DialogService
+@inject ILocalStorageService LocalStorage
+@inject OfflineStatusMonitor OfflineMonitor
+@inherits LayoutComponentBase
+@using MudBlazor.Services
+
+<BlazorCommon.RazorLib.BlazorCommonInitializer />
+<BlazorTextEditor.RazorLib.BlazorTextEditorInitializer />
+
+<MudThemeProvider Theme="CurrentTheme" @bind-IsDarkMode="IsDark" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudScrollToTop>
+    <MudFab Color="Color.Primary" StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" />
+</MudScrollToTop>
+
+<MudLayout>
+    <MudAppBar Dense="true" Elevation="0">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@((e) => DrawerToggle())" />
+        <MudLink Typo="Typo.h6" Href="" Underline="Underline.None" Style="font-family: 'Saira Stencil One';">NCPILOT</MudLink>
+        <MudSpacer />
+        @if (DebugMode)
+        {
+            <MudText Typo="Typo.caption">@Breakpoint</MudText>
+        }
+        <MudTooltip Text="@(IsDark ? "Светлая тема" : "Тёмная тема")" Placement="Placement.Start">
+            <MudIconButton Icon="@(IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           OnClick="ToggleThemeAsync" Color="Color.Inherit" />
+        </MudTooltip>
+        <MudTooltip Text="Обратная связь" Placement="Placement.Start">
+            <MudIconButton Icon="@Icons.Material.Filled.Feedback" @onclick="OpenFeedBackDialogAsync" Color="Color.Inherit" Edge="Edge.End" />
+        </MudTooltip>
+        <MudTooltip Text="QR-код и установка" Placement="Placement.Start">
+            <MudIconButton Icon="@Icons.Material.Filled.QrCodeScanner" @onclick="OpenQrDialogAsync" Color="Color.Inherit" Edge="Edge.End" />
+        </MudTooltip>
+        <MudTooltip Text="@version" Placement="Placement.Start">
+            <MudIconButton Icon="@Icons.Material.Filled.HelpOutline" @onclick="OpenChangelogDialogAsync" Color="Color.Inherit" Edge="Edge.End" />
+        </MudTooltip>
+    </MudAppBar>
+    <MudDrawer @bind-Open="_drawerOpen" Breakpoint="Breakpoint.Md" ClipMode="DrawerClipMode.Always" Elevation="0">
+        <CascadingValue Value="ExperimentalMode" Name="ExperimantalMode">
+            <NavMenu />
+        </CascadingValue>
+    </MudDrawer>
+    <MudMainContent>
+        <CascadingValue Value="ExperimentalMode" Name="ExperimantalMode">
+            @Body
+        </CascadingValue>
+    </MudMainContent>
+</MudLayout>
+
+@code
+{
+    public static bool DebugMode { get; set; } = false;
+    public bool ExperimentalMode { get; set; } = DebugMode;
+
+    private bool _isDark = true;
+
+    public bool IsDark
+    {
+        get => _isDark;
+        set
+        {
+            if (_isDark == value) return;
+            _isDark = value;
+            _ = LocalStorage.SetItemAsync("theme-dark", value);
+        }
+    }
+
+    public MudTheme CurrentTheme => AppTheme.GetTheme(IsDark, isAmber: false);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var saved = await LocalStorage.GetItemAsync<bool?>("theme-dark");
+            _isDark = saved ?? true;
+
+            // Состояние офлайн-режима. Показывается строкой статуса в диалоге
+            // «Описание», но следить за service worker нужно с первого рендера,
+            // иначе в диалоге не будет актуальных данных.
+            await OfflineMonitor.StartAsync();
+
+            StateHasChanged();
+        }
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        IsDark = !IsDark;
+    }
+
+    public Breakpoint Breakpoint { get; set; }
+
+    string version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "?";
+
+    bool _drawerOpen = true;
+
+    private Task OpenQrDialogAsync()
+    {
+        var options = new DialogOptions() {
+            FullScreen = false,
+            CloseButton = true,
+            CloseOnEscapeKey = true
+        };
+        return DialogService.ShowAsync<QrDialog>(string.Empty, options);
+    }
+
+    private Task OpenFeedBackDialogAsync()
+    {
+        var options = new DialogOptions() {
+            FullScreen = false,
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+        };
+        return DialogService.ShowAsync<FeedBackDialog>("Обратная связь", options);
+    }
+
+    private Task OpenChangelogDialogAsync()
+    {
+        var options = new DialogOptions() {
+            FullScreen = false,
+            CloseButton = true,
+            CloseOnEscapeKey = true
+        };
+        return DialogService.ShowAsync<ChangelogDialog>("Описание", options);
+    }
+
+    void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+}

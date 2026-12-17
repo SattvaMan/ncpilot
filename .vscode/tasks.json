@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Запуск сервера NCPilot",
+			"type": "shell",
+			"command": "dotnet",
+			"args": [
+				"run",
+				"--project",
+				"Sunduk.PWA\\NCPilot.PWA.csproj"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

@@ -1,0 +1,45 @@
+﻿@using MudBlazor.Extensions
+<MudSwipeArea OnSwipeEnd="@(e => { if (e.TouchEventArgs.PointerType == "touch") OnSwipe(e.SwipeDirection); })" Style="touch-action: pan-y;">
+    <MudTabs Elevation="2" @ref="tabs" Style="font-size: small">
+        <MudTabPanel Text="Скругление">
+            <RadiusComponent />
+        </MudTabPanel>
+        <MudTabPanel Text="@("\"Ниппель\"")">
+            <NippleComponent />
+        </MudTabPanel>
+        <MudTabPanel Text="@("\"Затвор\"")">
+            <Arc2Component />
+        </MudTabPanel>
+        @* Скрыто — требует доработки, не удалять *@
+        @if (false)
+        {
+            <MudTabPanel Text="Произвольная">
+                <ArcGeneralComponent />
+            </MudTabPanel>
+        }
+    </MudTabs>
+</MudSwipeArea>
+
+@code
+{
+    MudTabs tabs = default!;
+
+    private void OnSwipe(SwipeDirection direction)
+    {
+        if (direction == SwipeDirection.LeftToRight)
+        {
+            if (tabs.GetState(x => x.ActivePanelIndex) > 0)
+            {
+                tabs.ActivatePanelAsync(tabs.GetState(x => x.ActivePanelIndex) - 1);
+            }
+        }
+        else if (direction == SwipeDirection.RightToLeft)
+        {
+            // 2 — с учётом скрытой «Произвольная» (было 3)
+            if (tabs.GetState(x => x.ActivePanelIndex) < 2)
+            {
+                tabs.ActivatePanelAsync(tabs.GetState(x => x.ActivePanelIndex) + 1);
+            }
+        }
+    }
+}

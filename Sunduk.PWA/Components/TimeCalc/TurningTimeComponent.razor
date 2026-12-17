@@ -1,0 +1,807 @@
+﻿@inject IDialogService DialogService
+@inject TurningTimeState State
+@inject MachineRegistry MachineRegistry
+@using _Imports = MudBlazor._Imports
+@using NCPilot.PWA.Infrastructure.Time
+
+    <MudGrid Spacing="1" Class="pa-2">
+    <MudItem xs="12" sm="6" md="4" lg="3">
+            <MudSelect Label="Материал детали" T="Material" Variant="Variant.Filled" Margin="Margin.Dense" ValueChanged="OnMaterialChanged">
+                <MudSelectItem Value="@Material.Steel">Черная сталь</MudSelectItem>
+                <MudSelectItem Value="@Material.Stainless">Нержавеющая сталь</MudSelectItem>
+                <MudSelectItem Value="@Material.Brass">Бронза</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+    <MudItem xs="12" sm="6" md="4" lg="3">
+            <MudSelect Label="Тип" T="SequenceType" Variant="Variant.Filled" Margin="Margin.Dense" Value="SequenceType" ValueChanged="OnSequenceTypeChanged">
+                <MudSelectItem Value="@SequenceType.General">Общие</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.Facing">Обработка торца</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.RoughTurning">Точение черновое</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.FinishTurning">Точение чистовое</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.Grooving">Канавки и отрезка</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.Drilling">Сверление</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.Threading">Обработка резьбы</MudSelectItem>
+                <MudSelectItem Value="@SequenceType.Burnishing">Накатка</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        @switch (SequenceType)
+        {
+            case SequenceType.General:
+
+                <MudItem xs="12" sm="6" md="4" lg="6">
+                    <MudSelect Label="Переход" T="GeneralSequences" @bind-Value="GeneralSequence" Variant="Variant.Filled" Margin="Margin.Dense">
+                        <MudSelectItem Value="@(GeneralSequences.Limiter)">Упор</MudSelectItem>
+                        <MudSelectItem Value="@(GeneralSequences.Stop)">Остановка</MudSelectItem>
+                        <MudSelectItem Value="@(GeneralSequences.TailStockOn)">Подвод задней бабки</MudSelectItem>
+                        <MudSelectItem Value="@(GeneralSequences.TailStockOff)">Отвод задней бабки</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                break;
+
+            case SequenceType.Facing:
+                <MudItem xs="12" sm="6" md="4" lg="4">
+                    <MudTextField Label="Диаметр заготовки" @bind-Value="StartX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Диаметр отверстия" @bind-Value="EndX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="4" md="3" lg="3"> 
+                    <MudTextField Label="Проходы" @bind-Value="Steps" Variant="Variant.Filled" Margin="Margin.Dense" Immediate="true" Converter="Util.IntConverterFromOne" />
+                </MudItem>
+                <MudItem xs="12" sm="4" md="3" lg="3">
+                    <MudTextField Label="Скорость резания" @bind-Value="Speed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.IntConverter"/>
+                </MudItem>
+                <MudItem xs="12" sm="4" md="3" lg="3">
+                    <MudTextField Label="Подача" @bind-Value="Feed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                break;
+
+            case SequenceType.RoughTurning or SequenceType.FinishTurning:
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudSelect Label="Тип обработки" Value="TurningType" T="TurningTypes" Variant="Variant.Filled" Margin="Margin.Dense" ValueChanged="OnTurningTypeChanged">
+                        @if (SequenceType is SequenceType.RoughTurning)
+                        {
+                            <MudSelectItem Value="@(TurningTypes.Rough)">
+
+                                <MudTooltip Text="Ap=2.0 - используется для черновой обработки деталей >Ø12мм, имеющих нормальную жесткость и вылет не более 3хØ.">
+                                    Грубая
+                                </MudTooltip>
+                            </MudSelectItem>
+                            <MudSelectItem Value="@(TurningTypes.Medium)">
+                                <MudTooltip Text="Ap=0.8 - используется для черновой обработки деталей Ø6-12мм, либо деталей большего размера, имеющих умеренные проблемы с жесткостью, такие как тонкостенность или большой вылет.">
+                                    Средняя
+                                </MudTooltip>
+                            </MudSelectItem>
+                            <MudSelectItem Value="@(TurningTypes.Gentle)">
+                                <MudTooltip Text="Ap=0.4 - используется для черновой обработки деталей <Ø6мм, либо деталей большего размера, имеющих значительные проблемы с жесткостью.">
+                                    Нежная
+                                </MudTooltip>
+                            </MudSelectItem>
+                        }
+                        else
+                        {
+                            <MudSelectItem Value="@(TurningTypes.Medium)">
+                                <MudTooltip Text="Усредненные режимы под R0.4">
+                                    Средняя
+                                </MudTooltip>
+                            </MudSelectItem>
+                            <MudSelectItem Value="@(TurningTypes.Gentle)">
+                                <MudTooltip Text="Усредненные режимы под R0.2">
+                                    Нежная
+                                </MudTooltip>
+                            </MudSelectItem>
+                        }
+
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudTextField Label="Начальный диаметр" @bind-Value="StartX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudTextField Label="Конечный диаметр" @bind-Value="EndX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudTextField Label="Глубина" @bind-Value="EndZ" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="6" lg="3">
+                    <MudTextField Label="Скорость резания" @bind-Value="Speed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.IntConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="6" lg="3">
+                    <MudTextField Label="Подача" @bind-Value="Feed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                break;
+
+            case SequenceType.Grooving:
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudSelect Label="Тип обработки" T="TurningGroovingSequences" @bind-Value="GroovingSequence" Variant="Variant.Filled" Margin="Margin.Dense">
+                        <MudSelectItem Value="@(TurningGroovingSequences.Cutting)">Отрезка</MudSelectItem>
+                        <MudSelectItem Value="@(TurningGroovingSequences.Grooving)">Канавка</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                @if (GroovingSequence is TurningGroovingSequences.Grooving)
+                {
+                    <MudItem xs="12" sm="6" md="3" lg="3">
+                        <MudSelect Label="Тип канавки" T="CuttingType" @bind-Value="CuttingType" Variant="Variant.Filled" Margin="Margin.Dense">
+                            <MudSelectItem Value="@(CuttingType.Radial)">Радиальная</MudSelectItem>
+                            <MudSelectItem Value="@(CuttingType.Face)">Торцевая</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                }
+                <MudItem xs="12" sm="4" md="3" lg="3">
+                    <MudTextField Label="@($"{(CuttingType is CuttingType.Radial ? "Начальный диаметр" : "Верхний диаметр")}")" @bind-Value="StartX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="4" md="3" lg="3">
+                    <MudTextField Label="@($"{(CuttingType is CuttingType.Radial ? "Конечный диаметр" : "Нижний диаметр")}")" @bind-Value="EndX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                @if (GroovingSequence is TurningGroovingSequences.Grooving)
+                {
+                    <MudItem xs="12" sm="4" md="3" lg="3">
+                        <MudTextField Label="@($"{(CuttingType is CuttingType.Radial ? "Ширина" : "Глубина")}")" @bind-Value="EndZ" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                    </MudItem>
+                }
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Скорость резания" @bind-Value="Speed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.IntConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Подача" @bind-Value="Feed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                break;
+            case SequenceType.Drilling:
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudSelect Label="Тип сверления" T="DrillingSequences" @bind-Value="DrillingSequence" Variant="Variant.Filled" Margin="Margin.Dense">
+                        <MudSelectItem Value="@(DrillingSequences.HighSpeedDrilling)">Однопроходное</MudSelectItem>
+                        <MudSelectItem Value="@(DrillingSequences.PeckingDrilling)">Прерывистое</MudSelectItem>
+                        <MudSelectItem Value="@(DrillingSequences.PeckingDeepDrilling)">Глубокое</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Диаметр" @bind-Value="EndX" Variant="Variant.Filled" Adornment="Adornment.End" AdornmentText="мм" Margin="Margin.Dense" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudSelect @bind-Value="DrillingToolType" Label="Тип сверла" T="DrillingTool.Types" Variant="Variant.Filled" Margin="Margin.Dense">
+                        <MudSelectItem Value="@DrillingTool.Types.Solid">@DrillingTool.Types.Solid.Description()</MudSelectItem>
+                        <MudSelectItem Value="@DrillingTool.Types.Insert">@DrillingTool.Types.Insert.Description()</MudSelectItem>
+                        <MudSelectItem Value="@DrillingTool.Types.Center">@DrillingTool.Types.Center.Description()</MudSelectItem>
+                        <MudSelectItem Value="@DrillingTool.Types.Rapid">@DrillingTool.Types.Rapid.Description()</MudSelectItem>
+                        <MudSelectItem Value="@DrillingTool.Types.Tip">@DrillingTool.Types.Tip.Description()</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Глубина отверстия" @bind-Value="EndZ" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                switch (DrillingSequence)
+                {
+                    case DrillingSequences.PeckingDrilling or DrillingSequences.PeckingDeepDrilling:
+                        <MudItem xs="12" sm="6" md="3" lg="3">
+                            <MudTextField Label="Глубина за проход" @bind-Value="StepOver" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                        </MudItem>
+                        break;
+                }
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Скорость резания" @bind-Value="Speed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.IntConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Подача" @bind-Value="Feed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                break;
+            case SequenceType.Threading:
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudSelect @bind-Value="Tapping" Label="Тип обработки" T="bool" Variant="Variant.Filled" Margin="Margin.Dense">
+                        <MudSelectItem Value="true">Метчиком</MudSelectItem>
+                        <MudSelectItem Value="false">Резцом</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudSelect Label="Стандарт" T="ThreadStandard" Value="ThreadStandard" Variant="Variant.Filled" ValueChanged="OnStandardChanged" Margin="Margin.Dense">
+                        <MudSelectItem Value="@(ThreadStandard.Metric)">@(ThreadStandard.Metric.Description())</MudSelectItem>
+                        <MudSelectItem Value="@(ThreadStandard.BSPP)">@(ThreadStandard.BSPP.Description())</MudSelectItem>
+                        <MudSelectItem Value="@(ThreadStandard.Trapezoidal)">@(ThreadStandard.Trapezoidal.Description())</MudSelectItem>
+                        @if (!Tapping)
+                        {
+                            <MudSelectItem Value="@(ThreadStandard.NPT)">@(ThreadStandard.NPT.Description())</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                @switch (ThreadStandard)
+                {
+                    case ThreadStandard.Metric or ThreadStandard.Trapezoidal:
+                        <MudItem xs="12" sm="6" md="2" lg="3">
+                            <MudTextField Label="Диаметр" @bind-Value="StartX" Variant="Variant.Filled" Margin="Margin.Dense" Immediate="true" Adornment="Adornment.End" AdornmentText="мм" Converter="Util.DoubleConverter" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="2" lg="3">
+                            <MudTextField Label="Шаг" @bind-Value="Pitch" Variant="Variant.Filled" Margin="Margin.Dense" Immediate="true" Adornment="Adornment.End" AdornmentText="мм" Converter="Util.DoubleConverter" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="2" lg="3">
+                            <MudTextField Label="Глубина" @bind-Value="EndZ" Variant="Variant.Filled" Margin="Margin.Dense" Immediate="true" Adornment="Adornment.End" AdornmentText="мм" Converter="Util.DoubleConverter" />
+                        </MudItem>
+                        break;
+
+                    case ThreadStandard.BSPP or ThreadStandard.NPT:
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudSelect Label="Шаблон" T="string" Value="CurrentThreadTemplate" Variant="Variant.Filled" ValueChanged="OnTemplateChanged" Margin="Margin.Dense">
+                                @foreach (var item in ThreadTemplates)
+                                {
+                                    <MudSelectItem Value="@(item)">
+                                        <MudText>@item</MudText>
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        break;
+                }
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Скорость резания" @bind-Value="Speed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.IntConverter" />
+                </MudItem>
+                break;
+            case SequenceType.Burnishing:
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Диаметр" @bind-Value="EndX" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" lg="3">
+                    <MudTextField Label="Глубина" @bind-Value="EndZ" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="6" lg="3">
+                    <MudTextField Label="Скорость резания" @bind-Value="Speed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.IntConverter" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="6" lg="3">
+                    <MudTextField Label="Подача" @bind-Value="Feed" Variant="Variant.Filled" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="мм" Immediate="true" Converter="Util.DoubleConverter" />
+                </MudItem>
+                break;
+        }
+        <MudItem Class="mt-4" xs="12">
+            <MudTextField Style="font-size: 14px" T="string" Underline="false" Label="Предпросмотр" ReadOnly="true" Variant="Variant.Filled" Text="@ExampleText" Lines="@(ExampleText.Count(x => x == '\n') + 1)"/>
+        </MudItem>
+    </MudGrid>
+
+    <MudItem Class="d-flex flex-row-reverse py-0 px-0 mt-4">
+        <MudButton Variant="Variant.Outlined" Size="Size.Large" 
+                   EndIcon="@Icons.Material.TwoTone.PlaylistAdd" Color="Color.Primary" 
+                   OnClick="(() => Sequences.Add(CurrentSequence))" Disabled="@(string.IsNullOrEmpty(ExampleText))">Добавить</MudButton>
+    </MudItem>
+    @if (Sequences.Count > 0)
+    {
+        <MudItem Class="mt-4" xs="12">
+            <MudField Underline="false" Label="Список операций" Variant="Variant.Filled">
+            @foreach (var sequence in Sequences)
+                {
+                    <MudPaper Outlined="true" Class="ma-1">
+                        <MudGrid Justify="Justify.FlexStart" Spacing="1">
+                            <MudItem>
+                                <MudText Style="margin-top: 10px; margin-left: 10px;" Typo="Typo.body2">
+                                    @(sequence.Name)
+                                </MudText>
+                            </MudItem>
+                            <MudItem Class="d-flex justify-end flex-grow-1 gap-4">
+                                <MudItem>
+                                    <MudText Style="margin-top: 10px; margin-right: 10px;" Typo="Typo.body2">
+                                        @(TimeInfo(sequence))
+                                    </MudText>
+                                </MudItem>
+                                <MudItem>
+                                    <MudIconButton Style="@($"margin-top: 1px; margin-left: 4px; height: {ButtonSize}px; width: {ButtonSize}px")" Variant="ButtonsVariant" DisableElevation="true"
+                                                   Icon="@Icons.Material.Filled.Remove" OnClick="() => Sequences.Remove(sequence)"/>
+                                </MudItem>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                }
+                <MudPaper Outlined="true" Class="mt-4 mx-1">
+                    <MudGrid Justify="Justify.FlexStart" Spacing="1">
+                        <MudItem Class="my-2">
+                            <MudText Style="margin-top: 7px; margin-left: 10px;" Typo="Typo.body2">@($"Суммарное время с учетом смены инструмента: {(FullOperationTime.FullTime / 60).ToPrettyString(2)} мин. ({FullOperationTime.FullTime.ToPrettyString(2)} сек.)")</MudText>
+                        </MudItem>
+                        <MudItem Class="d-flex justify-end flex-grow-1 gap-4">
+                            <MudIconButton Style="@($"margin-top: 3px; margin-left: 4px; height: {ButtonSize}px; width: {ButtonSize}px")" Variant="ButtonsVariant" DisableElevation="true"
+                                       Icon="@Icons.Material.Filled.ClearAll" OnClick="ClearSequences" />
+                            </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            </MudField>
+        </MudItem>
+    }
+
+@code {
+    public Variant ButtonsVariant => Variant.Text;
+    public bool FirstFieldsUnderline => false;
+    public int ButtonSize => 35;
+
+    /// <summary>
+    /// Калькулятор не привязан к выбору станка в NCPilot CAM — берёт любой токарный станок
+    /// из реестра только чтобы получить формулы расчёта времени/подачи (диалект G-кода тут
+    /// не используется). Встроенные станки удалить нельзя, поэтому токарный всегда найдётся.
+    /// </summary>
+    private Machine? Machine => MachineRegistry.Machines.FirstOrDefault(m => m.MachineType == MachineType.Turning);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!MachineRegistry.Initialized)
+        {
+            await MachineRegistry.LoadAsync();
+        }
+    }
+
+    public enum TurningTypes {Rough, Medium, Gentle}
+
+    private TurningTypes TurningType { get => State.TurningType; set => State.TurningType = value; }
+
+    private double ToolRadius() => TurningType switch
+    {
+        TurningTypes.Rough => 0.8,TurningTypes.Medium => 0.4,TurningTypes.Gentle => 0.2,_ => 0,
+    };
+
+    public List<Sequence> Sequences { get => State.Sequences; set => State.Sequences = value; }
+    public Sequence CurrentSequence { get => State.CurrentSequence; set => State.CurrentSequence = value; }
+    public Material Material { get => State.Material; set => State.Material = value; }
+
+    public SequenceType SequenceType { get => State.SequenceType; set => State.SequenceType = value; }
+    public CuttingType CuttingType { get => State.CuttingType; set => State.CuttingType = value; }
+    private GeneralSequences GeneralSequence { get => State.GeneralSequence; set => State.GeneralSequence = value; }
+    private TurningSequences TurningSequence { get => State.TurningSequence; set => State.TurningSequence = value; }
+    private DrillingSequences DrillingSequence { get => State.DrillingSequence; set => State.DrillingSequence = value; }
+    private ThreadingSequences ThreadingSequence { get => State.ThreadingSequence; set => State.ThreadingSequence = value; }
+
+    private bool Tapping
+    {
+        get => State.Tapping;
+        set
+        {
+            State.Tapping = value;
+            SetDefaultCutting();
+        }
+    }
+
+    private bool RadialGroove { get => State.RadialGroove; set => State.RadialGroove = value; }
+    private TurningGroovingSequences GroovingSequence { get => State.GroovingSequence; set => State.GroovingSequence = value; }
+
+    public int Speed
+    {
+        get => State.Speed;
+        set
+        {
+            if (value >= 0)
+            {
+                State.Speed = value;
+            }
+            else
+            {
+                switch (SequenceType)
+                {
+                    case SequenceType.General:
+                        break;
+                    case SequenceType.Facing or SequenceType.RoughTurning:
+                        State.Speed = Operation.CuttingSpeedRough(Material);
+                        break;
+                    case SequenceType.FinishTurning:
+                        State.Speed = Operation.CuttingSpeedFinish(Material);
+                        break;
+                    case SequenceType.Drilling:
+                        State.Speed = Operation.DrillCuttingSpeed(Material, new TurningDrillingTool(0, DrillingToolType, EndX, 180));
+                        break;
+                    case SequenceType.Tapping:
+                        State.Speed = 5;
+                        break;
+                    case SequenceType.Threading:
+                        State.Speed = 120;
+                        break;
+                    case SequenceType.Grooving:
+                        State.Speed = Operation.GroovingSpeedRough(Material);
+                        break;
+                    case SequenceType.Burnishing:
+                        State.Speed = 5;
+                        break;
+                }
+            }
+        }
+    }
+
+    public double Feed
+    {
+        get => State.Feed;
+        set
+        {
+            if (value >= 0)
+            {
+                State.Feed = value;
+            }
+            else
+            {
+                switch (SequenceType)
+                {
+                    case SequenceType.General:
+                        break;
+                    case SequenceType.Facing or SequenceType.RoughTurning:
+                        State.Feed = Operation.FeedRough(ToolRadius());
+                        break;
+                    case SequenceType.FinishTurning:
+                        State.Feed = Operation.FeedFinish(ToolRadius());
+                        break;
+                    case SequenceType.Drilling:
+                        State.Feed = Operation.DrillFeed(Machine, Material, new TurningDrillingTool(0, DrillingToolType, EndX, 180));
+                        break;
+                    case SequenceType.Grooving:
+                        State.Feed = Operation.GroovingFeedRough();
+                        break;
+                    case SequenceType.Burnishing:
+                        State.Feed = 5;
+                        break;
+                }
+            }
+        }
+    }
+
+    public double StartZ { get => State.StartZ; set => State.StartZ = value; }
+    public double EndZ { get => State.EndZ; set => State.EndZ = value; }
+    public double StartX { get => State.StartX; set => State.StartX = value; }
+
+    public double EndX
+    {
+        get => State.EndX;
+        set
+        {
+            State.EndX = value;
+            if (SequenceType is SequenceType.Drilling) SetDefaultCutting();
+        }
+    }
+
+    public double StepOver { get => State.StepOver; set => State.StepOver = value; }
+    public double Pitch { get => State.Pitch; set => State.Pitch = value; }
+    public double PlaneLength { get => State.PlaneLength; set => State.PlaneLength = value; }
+    public string CurrentThreadTemplate { get => State.CurrentThreadTemplate; set => State.CurrentThreadTemplate = value; }
+    public ICollection<string> ThreadTemplates
+    {
+        get
+        {
+            return ThreadStandard switch
+            {
+                ThreadStandard.Metric => Thread.MetricTemplates,
+                ThreadStandard.BSPP => Thread.BsppTemplates,
+                ThreadStandard.Trapezoidal => Thread.TrapezoidalTemplates,
+                ThreadStandard.NPT => Thread.NptTemplates,
+                _ => new HashSet<string> { }
+            };
+        }
+    }
+    public int Steps { get => State.Steps; set => State.Steps = value; }
+
+    public DrillingTool.Types DrillingToolType
+    {
+        get => State.DrillingToolType;
+        set
+        {
+            State.DrillingToolType = value;
+            if (SequenceType is SequenceType.Drilling) SetDefaultCutting();
+        }
+    }
+
+    public ThreadStandard ThreadStandard
+    {
+        get => State.ThreadStandard;
+        set
+        {
+            State.ThreadStandard = value;
+            SetDefaultCutting();
+        }
+    }
+
+    public OperationTime FullOperationTime => Sequences.FullOperationTime();
+
+    private string TimeInfo(Sequence sequence)
+    {
+        var result = (sequence.MachineTime.CuttingTime, sequence.MachineTime.RapidTime) switch
+        {
+            (> 0, > 0) => $"[ {sequence.MachineTime.CuttingTime.ToPrettyString(2)} + {sequence.MachineTime.RapidTime.ToPrettyString(2)} = {sequence.MachineTime.FullTime.ToPrettyString(2)} ]",
+            (0, > 0) => $"[ {sequence.MachineTime.RapidTime.ToPrettyString()} ]",
+            _ => string.Empty
+            };
+        if (sequence.MachineTime.FullTime > 300) result += $" ({(sequence.MachineTime.FullTime/60).ToPrettyString(2)}м)";
+        return result;
+    }
+
+    public string ExampleText
+    {
+        get
+        {
+            if (Machine is null) return string.Empty;
+            switch (SequenceType)
+            {
+                case SequenceType.General:
+                    CurrentSequence = GeneralSequence switch
+                    {
+                        GeneralSequences.Limiter => new LimiterSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), new TurningSpecialTool(0, string.Empty), 0),
+                        GeneralSequences.Stop => new StopSequence(false, string.Empty),
+                        GeneralSequences.TailStockOn => new TailstockOnSequence(Machine),
+                        GeneralSequences.TailStockOff => new TailstockOffSequence(Machine),
+                        _ => CurrentSequence
+                    };
+                    break;
+                case SequenceType.Facing:
+                    if (StartX <= 0 || StartX <= EndX || Steps <= 0) return string.Empty;
+                    CurrentSequence = new RoughFacingSequence(
+                        Machine,
+                        Machine.CoordinateSystems.FirstOrDefault(),
+                        Material,
+                        new TurningExternalTool(0, TurningExternalTool.Types.Face, 80, 0.8),
+                        StartX, 
+                        EndX, 
+                        Steps, 
+                        0, 
+                        1, 
+                        (0,0), 
+                        Blunt.SimpleChamfer, 
+                        0, 
+                        0, 
+                        0, 
+                        Speed, 
+                        Feed);
+                    break;
+                case SequenceType.RoughTurning:
+                    if (StartX <= 0 || EndX <= 0 || EndZ is 0) return string.Empty;
+                    var roughDifference = StartX - EndX;
+                    TurningTool roughTurningTool = Math.Abs(roughDifference) switch {
+                        > 0.001 when roughDifference > 0 => new TurningExternalTool(0, TurningExternalTool.Types.Bar, 80, ToolRadius()),
+                        > 0.001 when roughDifference < 0 => new TurningInternalTool(0, 20, 80, ToolRadius()),
+                        _ => new TurningExternalTool(0, TurningExternalTool.Types.Bar, 80, ToolRadius()),
+                    };
+                    CurrentSequence = new RoughTurningSequence(
+                        Machine,
+                        Material,
+                        roughTurningTool,
+                        new List<Element>(2){new Point(StartX, StartZ), new Point(EndX, EndZ)}, 
+                        ToolRadius() is 0.8 ? ToolRadius() * 2.5 : ToolRadius() * 2, 
+                        0, 
+                        0, 
+                        Speed, Feed);
+
+                    break;
+                case SequenceType.FinishTurning:
+                    if (StartX <= 0 || EndX <= 0 || EndZ is 0) return string.Empty;
+                    double finishDifference = StartX - EndX;
+                    TurningTool finishTurningTool = Math.Abs(finishDifference) switch
+                    {
+                        > 0.001 when finishDifference > 0 => new TurningExternalTool(0, TurningExternalTool.Types.Bar, 80, ToolRadius()),
+                        > 0.001 when finishDifference < 0 => new TurningInternalTool(0, 20, 80, ToolRadius()),
+                        _ => new TurningExternalTool(0, TurningExternalTool.Types.Bar, 80, ToolRadius()),
+                    };
+                    CurrentSequence = new FinishTurningSequence(
+                        Machine,
+                        Material,
+                        finishTurningTool,
+                        new List<Element>(2){new Point(StartX, StartZ), new Point(EndX, EndZ)}, 
+                        0, 
+                        0, 
+                        0,
+                        Speed, Feed);
+                    break;
+                case SequenceType.Grooving:
+                    switch (GroovingSequence)
+                    {
+                        case TurningGroovingSequences.Grooving:
+                            if (Math.Abs(StartX - EndX) < 0.001) break;
+                            CurrentSequence = CuttingType switch
+                            {
+                                CuttingType.Radial when StartX > EndX => new TurningExternalGroovingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), Material, new GroovingExternalTool(0, GroovingExternalTool.Types.Grooving, 3, TurningGroovingTool.Point.Right), 0, StartX, EndX, EndZ, 0.25, 0, 0, 0, Blunt.SimpleChamfer, Blunt.SimpleChamfer, Speed, Speed, Feed, Feed),
+                                CuttingType.Radial when StartX < EndX => new TurningInternalGroovingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), Material, new GroovingInternalTool(0, 0, 3, TurningGroovingTool.Point.Right), 0, EndX, StartX, EndZ, 0.25, 0, 0, 0, Blunt.SimpleChamfer, Blunt.SimpleChamfer, Speed, Speed, Feed, Feed),
+                                _ => new TurningFaceGroovingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), Material, new GroovingFaceTool(0, 3, TurningGroovingTool.Point.Right), StartZ, StartX, EndX, EndZ, 0.25, 0, 0, 0, Blunt.CustomChamfer, Blunt.CustomChamfer, Speed, Speed, Feed, Feed)
+                            };
+                            break;
+
+                        case TurningGroovingSequences.Cutting:
+                            if (Math.Abs(StartX - EndX) < 0.001 && StartX < EndX) break;
+                            CurrentSequence = new TurningCutOffSequence(
+                                Machine,
+                                Machine.CoordinateSystems.FirstOrDefault(),
+                                Material,
+                                new GroovingExternalTool(0, GroovingExternalTool.Types.Cutting, 1, TurningGroovingTool.Point.Right),
+                                0, StartX, EndX,
+                                0, 0.25, Blunt.SimpleChamfer,
+                                0, 0, Speed, Feed);
+                            break;
+                    }
+                    break;
+                case SequenceType.Drilling:
+                    switch (DrillingSequence)
+                    {
+                        case DrillingSequences.HighSpeedDrilling:
+                            if (EndZ is 0 || EndX is 0) break;
+                            CurrentSequence = new TurningHighSpeedDrillingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), Material, new TurningDrillingTool(0, DrillingToolType, EndX, 180), StartZ, EndZ, Speed, Feed);
+                            break;
+                        case DrillingSequences.PeckingDeepDrilling:
+                            if (EndZ is 0 || EndX is 0 || StepOver is 0) break;
+                            CurrentSequence = new TurningPeckDeepDrillingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), Material, new TurningDrillingTool(0, DrillingToolType, EndX, 180), StepOver, StartZ, EndZ, Speed, Feed);
+                            break;
+                        case DrillingSequences.PeckingDrilling:
+                            if (EndZ is 0 || EndX is 0 || StepOver is 0) break;
+                            CurrentSequence = new TurningPeckDrillingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), Material, new TurningDrillingTool(0, DrillingToolType, EndX, 180), StepOver, StartZ, EndZ, Speed, Feed);
+                            break;
+                    }
+                    break;
+                case SequenceType.Threading:
+                    if (StartX <= 0 || Pitch <= 0 || EndZ is 0) return string.Empty;
+                    CurrentSequence = Tapping switch
+                    {
+                        true => new TurningTappingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), new TurningTappingTool(0, TappingTool.Types.Cutting, StartX, Pitch, ThreadStandard, CurrentThreadTemplate), Speed, StartZ, EndZ),
+                        false => new ThreadCuttingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), new ThreadingExternalTool(1, Pitch, ThreadStandard.Profile().GetDouble()), ThreadStandard, CuttingType.External, StartX, Pitch, StartZ, EndZ, PlaneLength, Speed, CurrentThreadTemplate)
+                    };
+                    break;
+                case SequenceType.Burnishing:
+                    if (EndX is 0 || EndZ is 0) return string.Empty;
+                    CurrentSequence = new TurningBurnishingSequence(Machine, Machine.CoordinateSystems.FirstOrDefault(), new TurningBurnishingTool(0, TurningBurnishingTool.Types.Diamond), EndX, StartZ, EndZ, Speed, Feed);
+                    break;
+            }
+            return ExampleString();
+        }
+    }
+
+    private void OnStandardChanged(ThreadStandard value)
+    {
+        if (ThreadStandard == value) return;
+        ThreadStandard = value;
+        Pitch = 0;
+        StartX = 0;
+        CurrentThreadTemplate = null;
+    }
+
+    private void OnTemplateChanged(string value)
+    {
+        CurrentThreadTemplate = value;
+        SetDefaultCutting();
+        switch (ThreadStandard)
+        {
+            case ThreadStandard.Metric:
+                {
+                    Thread.GetMetricValues(CurrentThreadTemplate, out var diameter, out var pitch);
+                    StartX = diameter.GetDouble();
+                    Pitch = pitch.GetDouble();
+                    PlaneLength = 0;
+                    EndZ = 20 + Math.Round(Thread.ThreadRunout(ThreadStandard, Pitch, CuttingType.External), 1);
+                    break;
+                }
+            case ThreadStandard.BSPP:
+                {
+                    Thread.GetBsppValues(CurrentThreadTemplate, out var diameter, out var pitch);
+                    StartX = diameter.GetDouble();
+                    Pitch = pitch.GetDouble();
+                    PlaneLength = 0;
+                    EndZ = 20 + Math.Round(Thread.ThreadRunout(ThreadStandard, Pitch, CuttingType.External), 1);
+                    break;
+                }
+            case ThreadStandard.Trapezoidal:
+                {
+                    Thread.GetTrapezoidalValues(CurrentThreadTemplate, out var diameter, out var pitch);
+                    StartX = diameter.GetDouble();
+                    Pitch = pitch.GetDouble();
+                    PlaneLength = 0;
+                    EndZ = 30;
+                    break;
+                }
+            case ThreadStandard.NPT:
+                {
+                    Thread.GetNptValues(CurrentThreadTemplate, out var externalDiameter, out _, out var pitch, out var planeLength, out var threadLength);
+                    StartX = externalDiameter.GetDouble();
+                    Pitch = pitch.GetDouble();
+                    PlaneLength = planeLength;
+                    EndZ = threadLength + Math.Round(Thread.ThreadRunout(ThreadStandard, Pitch, CuttingType.External), 1);
+                    break;
+                }
+        }
+    }
+
+    private string ExampleString()
+    {
+        if (CurrentSequence.MachineTime.FullTime <= 0) return string.Empty;
+        return CurrentSequence 
+            is not LimiterSequence 
+            and not TailstockOnSequence 
+            and not TailstockOffSequence 
+            and not StopSequence
+            ? $"{CurrentSequence.Name}\nВремя резания: {CurrentSequence.MachineTime.CuttingTime.ToPrettyString(2)} сек.\nВремя перемещений: {CurrentSequence.MachineTime.RapidTime.ToPrettyString(2)} сек.\nОбщее: {CurrentSequence.MachineTime.FullTime.ToPrettyString(2)} сек{(CurrentSequence.MachineTime.FullTime > 300 ? $" ({(CurrentSequence.MachineTime.FullTime / 60).ToPrettyString(2)}м)" : "")}."
+            : $"{CurrentSequence.Name}\nВремя: {CurrentSequence.MachineTime.FullTime.ToPrettyString(2)} сек";
+    }
+
+    private void OnMaterialChanged(Material value)
+    {
+        Material = value;
+        SetDefaultCutting();
+    }
+
+    private void OnSequenceTypeChanged(SequenceType value)
+    {
+        SetDefaultCutting(value);
+        switch (value)
+        {
+            
+            case SequenceType.General:
+                break;
+            case SequenceType.Facing:
+                break;
+            case SequenceType.RoughTurning:
+                TurningType = TurningTypes.Rough;
+                switch (SequenceType)
+                {
+                    case SequenceType.Drilling:
+                        StartX = EndX;
+                        EndX = 0;
+                        break;
+                }
+                break;
+            case SequenceType.FinishTurning:
+                TurningType = TurningTypes.Medium;
+                break;
+            case SequenceType.Drilling:
+                break;
+            case SequenceType.Tapping:
+                break;
+            case SequenceType.Threading:
+                break;
+            case SequenceType.Grooving:
+                CuttingType = CuttingType.Radial;
+                break;
+        }
+        SequenceType = value;
+    }
+
+    private async Task<bool> OpenConfirmDialog(string message, string okMessage)
+    {
+        message ??= string.Empty;
+        var parameters = new DialogParameters
+        {
+            { nameof(message), message },
+            { nameof(okMessage), okMessage }
+        };
+        var options = new DialogOptions() { FullScreen = false, CloseButton = false };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Подтверждение", parameters, options);
+        var result = await dialog.Result;
+        return result?.Canceled != true;
+    }
+
+    private async Task ClearSequences()
+    {
+        var resultDialog = await OpenConfirmDialog($"Очистить список обработки?", "Очистить");
+        if (resultDialog) Sequences.Clear();
+    }
+
+    private void SetDefaultCutting(SequenceType type)
+    {
+        switch (type)
+        {
+            case SequenceType.General:
+                break;
+            case SequenceType.Facing or SequenceType.RoughTurning:
+                Speed = Operation.CuttingSpeedRough(Material);
+                Feed = Operation.FeedRough(ToolRadius());
+                break;
+            case SequenceType.FinishTurning:
+                Speed = Operation.CuttingSpeedFinish(Material);
+                Feed = Operation.FeedFinish(ToolRadius());
+                break;
+            case SequenceType.Drilling:
+                var tool = new TurningDrillingTool(0, DrillingToolType, EndX, 180);
+                Speed = Operation.DrillCuttingSpeed(Material, tool);
+                Feed = Operation.DrillFeed(Machine, Material, tool);
+                break;
+            case SequenceType.Threading when Tapping:
+                Speed = 5;
+                break;
+            case SequenceType.Threading when !Tapping:
+                Speed = 120;
+                break;
+            case SequenceType.Grooving:
+                Speed = Operation.GroovingSpeedRough(Material);
+                Feed = Operation.GroovingFeedRough();
+                break;
+            case SequenceType.Burnishing:
+                Speed = 80;
+                Feed = 0.03;
+                break;
+        }
+    }
+
+    private void SetDefaultCutting() => SetDefaultCutting(SequenceType);
+
+    private void OnTurningTypeChanged(TurningTypes type)
+    {
+        TurningType = type;
+        SetDefaultCutting();
+    }
+
+}

@@ -1,0 +1,140 @@
+/* ============================================================
+   NCPilot — Site CSS
+   Inter (body) + JetBrains Mono (mono/code)
+   Fonts are self-hosted (see css/fonts.css). Typography is the
+   single source of truth via MudTheme.Typography in Infrastructure/Theme.cs.
+   ============================================================ */
+
+:root {
+    --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+html, body {
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.45;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+}
+
+html.mud-dark, body.mud-dark {
+    background: #181A1B;
+    color: rgba(255,255,255, 0.87);
+}
+
+html.mud-light, body.mud-light {
+    background: #F5F5F5;
+    color: rgba(0,0,0, 0.87);
+}
+
+/* --- Monospace --- */
+
+.monofield {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.monotext14 {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    padding-right: 10px;
+    padding-left: 5px;
+}
+
+.monotext12 {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    padding-right: 10px;
+    padding-left: 5px;
+}
+
+.text12 {
+    font-family: var(--font-ui);
+    font-size: 12px;
+    padding-right: 10px;
+    padding-left: 5px;
+}
+
+.text14 {
+    font-family: var(--font-ui);
+    font-size: 14px;
+    padding-right: 10px;
+    padding-left: 5px;
+}
+
+.italtext12 {
+    font-size: 12px;
+    font-style: italic;
+    font-weight: lighter;
+    padding-right: 10px;
+    padding-left: 5px;
+}
+
+.italtext14 {
+    font-size: 14px;
+    font-style: italic;
+    font-weight: lighter;
+    padding-right: 10px;
+    padding-left: 5px;
+}
+
+.knowledgetable {
+    border: 1px solid gray;
+    border-collapse: collapse;
+    text-align: center;
+    padding: 4px;
+    table-layout: fixed;
+    width: 100%;
+}
+
+/* --- G-code preview font --- */
+
+.gcode-preview,
+.mud-text-field[style*="JetBrains Mono"],
+textarea[style*="JetBrains Mono"] {
+    font-family: var(--font-mono) !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Tabular figures for numeric data (tool tables, G-code, params) --- */
+
+.mud-table-cell {
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Section button (home grid) --- */
+
+.section-button-link {
+    display: block;
+}
+
+.section-button {
+    transition: background-color 0.12s ease;
+    cursor: pointer;
+    border: none;
+}
+
+.section-button:hover {
+    background-color: var(--mud-palette-surface-hover, rgba(255,255,255,0.06));
+}
+
+/* --- Smooth theme transition --- */
+
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+/* --- Selection color --- */
+
+::selection {
+    background: rgba(245, 158, 11, 0.3);
+    color: inherit;
+}

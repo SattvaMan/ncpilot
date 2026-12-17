@@ -1,0 +1,221 @@
+﻿@inject IDialogService DialogService
+@implements IDisposable
+@inject OfflineStatusMonitor OfflineMonitor
+
+<MudDialog>
+    <DialogContent>
+        <div class="ma-0" style="height:500px;width:300px;overflow: auto;">
+            <MudPaper Elevation="0">
+                <MudText Typo="Typo.body1" Align="Align.Left">
+                    NCPilot - <MudLink Href="@wikiPwaLink">прогрессивное веб-приложение</MudLink> <MudLink Href="@msPwaOfflineSupportLink">с возможностью автономной работы</MudLink>.
+                </MudText>
+                <MudText Typo="Typo.body2" Align="Align.Left">
+                    Обновления скачиваются в фоновом режиме. Состояние офлайн-версии и готовность к перезагрузке — в строке «Офлайн-режим» ниже.
+                </MudText>
+
+                <MudDivider DividerType="DividerType.Middle" Class="my-4" />
+
+                <div class="d-flex align-center mb-1">
+                    <MudIcon Icon="@StatusIcon" Color="@StatusColor" Size="Size.Small" Class="mr-2" />
+                    <MudText Typo="Typo.body2" Align="Align.Left">
+                        Офлайн-режим: @StatusText
+                    </MudText>
+                </div>
+
+                @if (IsPreparing)
+                {
+                    <MudProgressLinear Color="Color.Warning" Value="@OfflineState.Percent" Size="Size.Small" Class="my-2" />
+                    <MudText Typo="Typo.caption" Align="Align.Left">
+                        Загружено @OfflineState.Percent% — не отключайте интернет до конца
+                    </MudText>
+                }
+
+                @if (OfflineState.Diagnostic is not null)
+                {
+                    <MudText Typo="Typo.caption" Align="Align.Left" Color="Color.Error" Class="mt-2">
+                        @OfflineState.Diagnostic
+                    </MudText>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="mt-1" OnClick="RefreshStatusAsync">
+                        Проверить снова
+                    </MudButton>
+                }
+
+                <MudDivider DividerType="DividerType.Middle" Class="my-6" />
+                <MudText Typo="Typo.h6" Align="Align.Left">
+                    Changelog
+                </MudText>
+                @foreach (var info in Info)
+                {
+                    <MudText Typo="Typo.body1" Align="Align.Left">
+                        @(info.Date is null ? info.Version : ($" {info.Date:dd.MM.yyyy}: {info.Version}"))
+                    </MudText>
+                    <MudText Typo="Typo.body2" Align="Align.Left">
+                        @foreach (var t in info.Description)
+                        {
+                            <p>
+                                • @t
+                            </p>
+                        }
+                    </MudText>
+                    <br/>
+                }
+            </MudPaper>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudIconButton Icon="@Icons.Custom.Brands.GitHub" Color="Color.Primary" Link="@githubRepoLink"></MudIconButton>
+        <MudIconButton Color="Color.Primary" Icon="@Icons.Material.Outlined.Done" OnClick="Submit" />
+    </DialogActions>
+</MudDialog>
+@code 
+{
+    #region Ссылки
+    private const string wikiPwaLink = @"
+https://ru.wikipedia.org/wiki/%D0%9F%D1%80%D0%BE%D0%B3%D1%80%D0%B5%D1%81%D1%81%D0%B8%D0%B2%D0%BD%D0%BE%D0%B5_%D0%B2%D0%B5%D0%B1-%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5
+";
+    private const string msPwaOfflineSupportLink = @"
+https://learn.microsoft.com/ru-ru/aspnet/core/blazor/progressive-web-app?view=aspnetcore-10.0&tabs=visual-studio#offline-support
+";
+    private const string githubRepoLink = @"
+https://github.com/SattvaMan/ncpilot
+";
+    #endregion
+
+    public List<ChangelogInfo> Info = new();
+
+    private OfflineState OfflineState => OfflineMonitor.State;
+
+    private OfflineAvailability Availability => OfflineMonitor.Availability;
+
+    private bool IsPreparing => Availability is OfflineAvailability.Preparing or OfflineAvailability.NotActivated;
+
+    private string StatusText => Availability switch
+    {
+        OfflineAvailability.Unknown => "проверяю…",
+        OfflineAvailability.ProbeFailed => "не удалось определить",
+        OfflineAvailability.Unsupported => "не поддерживается браузером",
+        OfflineAvailability.Preparing => "загружается",
+        OfflineAvailability.NotActivated => "готовится",
+        OfflineAvailability.UpdateReady => "обновление установлено, перезагрузите",
+        OfflineAvailability.Ready => "готов к работе без интернета",
+        OfflineAvailability.Offline => "интернета нет, работает из кэша",
+        OfflineAvailability.OfflineNoCache => "интернета нет, офлайн-версия не загружена",
+        _ => "неизвестно"
+    };
+
+    private string StatusIcon => Availability switch
+    {
+        OfflineAvailability.Unknown => Icons.Material.Outlined.HourglassEmpty,
+        OfflineAvailability.ProbeFailed => Icons.Material.Filled.ErrorOutline,
+        OfflineAvailability.Unsupported => Icons.Material.Filled.CloudOff,
+        OfflineAvailability.Preparing => Icons.Material.Filled.CloudDownload,
+        OfflineAvailability.NotActivated => Icons.Material.Filled.CloudQueue,
+        OfflineAvailability.UpdateReady => Icons.Material.Filled.SystemUpdate,
+        OfflineAvailability.Ready => Icons.Material.Outlined.CloudDone,
+        OfflineAvailability.Offline => Icons.Material.Outlined.CloudOff,
+        OfflineAvailability.OfflineNoCache => Icons.Material.Filled.Warning,
+        _ => Icons.Material.Outlined.HourglassEmpty
+    };
+
+    private Color StatusColor => Availability switch
+    {
+        OfflineAvailability.Unknown => Color.Default,
+        OfflineAvailability.ProbeFailed => Color.Error,
+        OfflineAvailability.Unsupported => Color.Default,
+        OfflineAvailability.Preparing => Color.Warning,
+        OfflineAvailability.NotActivated => Color.Warning,
+        OfflineAvailability.UpdateReady => Color.Info,
+        OfflineAvailability.Ready => Color.Success,
+        OfflineAvailability.Offline => Color.Tertiary,
+        OfflineAvailability.OfflineNoCache => Color.Error,
+        _ => Color.Default
+    };
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private Task RefreshStatusAsync() => OfflineMonitor.RefreshAsync();
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => OfflineMonitor.StateChanged -= OnStateChanged;
+
+    protected override void OnInitialized()
+    {
+        OfflineMonitor.StateChanged += OnStateChanged;
+        _ = OfflineMonitor.RefreshAsync();
+        Info.Add(new ChangelogInfo(new Version(1,0), null, new[] {
+            "Первая версия. Калькулятор режимов. Точение резьбы."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 1, 1), new DateTime(2021, 3, 24), new[] {
+            "Добавил раздел \"Всякая хрень\", в нем добавил расчет фасок.", "Фиксы дизайна под смартфоны."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 1, 3), new DateTime(2021, 3, 29), new[] {
+            "Убрал зависимость от локализации браузера.", "Небольшая оптимизация резьбы."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 1, 8), new DateTime(2021, 4, 1), new[] {
+            "Добавил расчет конуса сверла.", "Диалог с QR-кодом."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 2, 2), new DateTime(2021, 4, 4), new[] {
+            "Рефактор \"Всякой хрени\".", "Добавил скругления на фаске."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 2, 6), new DateTime(2021, 4, 6), new[] {
+            "Добавил инструкции по \"установке\" на телефоны.", "Добавил скругления на фаске."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 2), new DateTime(2021, 5, 12), new[] { 
+            "Переписал резьбу: добавил расчеты съемов, проходов. Сделал не фиксированный шаг. ",
+            "Метрическая по ГОСТ 24705-2004. Трубная цилиндрическая по ГОСТ 6357-81.", "Добавил диалог с ченджлогом." }));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 4), new DateTime(2021, 9, 29), new[] {
+            "Чуток косметики и фиксов."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 5), new DateTime(2021, 10, 12), new[] {
+            "Добавил трапецеидальную резьбу по ГОСТ 24737-81.",
+            "Добавил коническую резьбу по ГОСТ 6111-52.",
+            "Во всякую хрень добавил глубины центровых отверстий по ГОСТ 14034-74.",
+            "Изменил цветовую схему."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 6), new DateTime(2021, 12, 14), new[] {
+            "Переписал фаску и радиус, добавил обратные варианты. На фаске добавил точный расчет."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 7), new DateTime(2022, 1, 15), new[] {
+            "Добавил обратную связь.", "Разблокировал возможность использования экспериментальных функций в релизной версии."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 8), new DateTime(2022, 2, 4), new[] {
+            "Добавил расчет сферы ниппеля.", "Добавил пересчет точки с декартовой СК в полярную и обратно.",
+            "Перенес глубину центровки и векторы из всякой хрени в базу знаний."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 9), new DateTime(2022, 2, 12), new[] {
+            "Расчет диаметра на который может опуститься расточной."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 11), new DateTime(2022, 5, 19), new[] {
+            "Примеры проточки под нарезание NPT резьбы во всякой хрени."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 12), new DateTime(2022, 8, 9), new[] {
+            "Добавил в базу знаний типы переменных и всякие операторы для макропрограммирования."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 13), new DateTime(2022, 8, 15), new[] {
+            "Расчет неполных дуг с касательной начальной точкой."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 3, 14), new DateTime(2022, 8, 18), new[] {
+            "Добавил в базу знаний описание пользовательских циклов на Victor."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 4), new DateTime(2022, 9, 06), new[] {
+            "Расчет времени токарной обработки."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 4, 3), new DateTime(2022, 9, 06), new[] {
+            "Улучшил примеры проточки под резьбу."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 5, 0), new DateTime(2023, 1, 17), new[] {
+            "Возможность изменения режимов резания."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 6, 1), new DateTime(2023, 4, 23), new[] {
+            "Переделал базу знаний, убрал неактуальную информацию добавил таблицы с информацией о резьбах BSPP и NPT.",
+            "Во всякой хрени нижний диаметр BSPP резьбы соответствует размерам отверстий по ГОСТ 21348-75, также добавил размеры отверстий для BSPP и NPT в базе знаний."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 7, 0), new DateTime(2023, 12, 28), new[] {
+            "Пользовательский цикл резьбофрезерования Victor.",
+            "Переходы подводов/отводов задней бабки и остановки на токарке."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 7, 1), new DateTime(2024, 1, 11), new[] {
+            "Кнопки с углами в расчете конуса сверла."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 7, 2), new DateTime(2024, 1, 14), new[] {
+            "Коническая резьба по ГОСТ 6211-81", "Резьбы UTS по ANSI / ASME B1.1"}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 8, 0), new DateTime(2025, 8, 7), new[] {
+            "Шаблонник"}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 8, 1), new DateTime(2025, 8, 14), new[] {
+            "Калькулятор рядом с калькулятором режимов"}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 8, 2), new DateTime(2025, 12, 22), new[] {
+            "Улучшение калькулятора в калькуляторе", "Улучшение шаблонника"}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 8, 4), new DateTime(2025, 12, 22), new[] {
+            "Допуски на метрическую резьбу по ГОСТ 19257-73, ГОСТ 19258-73, ГОСТ ГОСТ 16093-81"}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 8, 6), new DateTime(2026, 8, 17), new[] {
+            "Новый раздел \"Допуски\" по ГОСТ 25346-89 / ISO 286: номинальный размер, квалитет и поле допуска -> предельные размеры и середина поля допуска."}));
+        Info.Add(new ChangelogInfo(new Version(1, 0, 8, 7), new DateTime(2026, 8, 26), new[] {
+            "Расширение таблицы допусков под резьбу. Уточнение про экстраполяцию."}));
+        Info.Reverse();
+    }
+
+    void Submit()
+    {
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+}

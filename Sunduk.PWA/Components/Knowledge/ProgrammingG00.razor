@@ -1,0 +1,51 @@
+﻿@using MudBlazor.Services
+
+
+<MudText Typo=Typo.body2 Class="mt-2">
+    Команда G00 перемещает инструмент на позицию, указанную относительно системы координат заготовки на скорости ускоренного подвода.
+    Указание позиции допускается в <MudLink Typo=Typo.body2 @onclick="(()=>absMbox.ShowAsync())">абсолютных</MudLink> и <MudLink Typo=Typo.body2 @onclick="(()=>incMbox.ShowAsync())">относительных</MudLink> значениях.
+    Скорость ускоренного подвода для каждой оси задается в параметре системы ЧПУ №1420 и не может задаваться в адресе F.
+</MudText>
+<MudField Variant=Variant.Filled Label="Пример УП" DisableUnderLine=true>
+    <table>
+        <tbody>
+            <tr>
+                <td class=ex>G00 X_ Z_;</td>
+                <td class=desc>ускоренное перемещение по координатам X_ Z_</td>
+            </tr>
+        </tbody>
+    </table>
+</MudField>
+
+<MudMessageBox @ref="absMbox" Title="Абсолютное перемещение">
+    <MessageContent>
+        @KnowlegdeInfo.ABOLUTE_PROGRAMMING
+    </MessageContent>
+</MudMessageBox>
+<MudMessageBox @ref="incMbox" Title="Относительное перемещение">
+    <MessageContent>
+        @KnowlegdeInfo.INCREMENT_PROGRAMMING
+    </MessageContent>
+</MudMessageBox>
+
+@code 
+{
+    private Guid _subscriptionId;
+    MudMessageBox absMbox { get; set; }
+    MudMessageBox incMbox { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (firstRender)
+		{
+			new ResizeOptions
+			{
+				ReportRate = 250,
+				NotifyOnBreakpointOnly = true,
+			};
+			StateHasChanged();
+		}
+
+		await base.OnAfterRenderAsync(firstRender);
+	}
+}

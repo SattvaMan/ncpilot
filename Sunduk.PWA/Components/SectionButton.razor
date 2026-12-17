@@ -1,0 +1,19 @@
+﻿<MudLink Href="@Link" Underline="Underline.None" Class="section-button-link">
+    <MudPaper Class="section-button px-4 flex-grow-1 flex-shrink-0 py-6">
+        <MudStack Justify="Justify.Center" AlignItems="AlignItems.Center" Spacing="0">
+            <MudIcon Size="Size.Large" Icon="@Icon"/>
+            <MudHidden Breakpoint="Breakpoint.Xs" Invert="true">
+                <MudText Typo="Typo.caption">@Label</MudText>
+            </MudHidden>
+            <MudHidden Breakpoint="Breakpoint.Xs" Invert="false">
+                <MudText Typo="Typo.body2">@Label</MudText>
+            </MudHidden>
+        </MudStack>
+    </MudPaper>
+</MudLink>
+
+@code {
+    [Parameter] public string Label { get; set; }
+    [Parameter] public string Link { get; set; }
+    [Parameter] public string Icon { get; set; }
+}
